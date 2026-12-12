@@ -66,6 +66,17 @@ if ! "${PSQL[@]}" -c "SELECT 1" >/dev/null 2>&1; then
 fi
 ok "server on port $DB_PORT ($("${PSQL[@]}" -c "SHOW server_version"))"
 
+# After an OS (glibc) upgrade, PostgreSQL refuses to copy template1 and warns on
+# every connection. Rebuild the indexes and record the new collation version.
+STALE=$("${PSQL[@]}" -c "SELECT datname FROM pg_database WHERE datallowconn
+         AND datcollversion IS DISTINCT FROM pg_database_collation_actual_version(oid)" 2>/dev/null)
+for db in $STALE; do
+  sudo -u postgres env ${PGHOST:+PGHOST=$PGHOST} psql -p "$DB_PORT" -d "$db" -qAtX \
+    -c "REINDEX DATABASE \"$db\"" -c "ALTER DATABASE \"$db\" REFRESH COLLATION VERSION" >/dev/null 2>&1 \
+    && fix "collation version refreshed for $db (OS library was upgraded)" \
+    || fail "could not refresh the collation version of $db"
+done
+
 if [ -z "$("${PSQL[@]}" -c "SELECT 1 FROM pg_roles WHERE rolname = '$DB_USER'")" ]; then
   "${PSQL[@]}" -v u="$DB_USER" -v pw="$DB_PASS" >/dev/null <<'SQL' || fail "could not create role"
 CREATE ROLE :"u" LOGIN PASSWORD :'pw';
