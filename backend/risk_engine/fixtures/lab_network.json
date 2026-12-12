@@ -1,0 +1,44 @@
+{
+  "_comment": "LABORATORY FIXTURES. All addresses are from the IETF documentation ranges (RFC 5737) and do not belong to anyone. These are not threat intelligence. known_good = Lab HQ network only; the remote office (192.0.2.128/25) has no reputation entry.",
+  "ip_reputation": {
+    "threat": [
+      "203.0.113.0/24"
+    ],
+    "suspicious": [
+      "198.51.100.0/24"
+    ],
+    "known_good": [
+      "192.0.2.0/25"
+    ]
+  },
+  "geolocation": [
+    {
+      "network": "192.0.2.0/25",
+      "label": "Lab HQ (Carson, CA)",
+      "country_code": "US",
+      "latitude": 33.8317,
+      "longitude": -118.2817
+    },
+    {
+      "network": "192.0.2.128/25",
+      "label": "Remote office (Sacramento, CA)",
+      "country_code": "US",
+      "latitude": 38.5816,
+      "longitude": -121.4944
+    },
+    {
+      "network": "198.51.100.0/24",
+      "label": "Fixture region A (Frankfurt)",
+      "country_code": "DE",
+      "latitude": 50.1109,
+      "longitude": 8.6821
+    },
+    {
+      "network": "203.0.113.0/24",
+      "label": "Fixture region B (Singapore)",
+      "country_code": "SG",
+      "latitude": 1.3521,
+      "longitude": 103.8198
+    }
+  ]
+}

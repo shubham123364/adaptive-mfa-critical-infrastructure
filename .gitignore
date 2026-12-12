@@ -1,0 +1,14 @@
+venv/
+__pycache__/
+*.pyc
+.env
+.pytest_cache/
+.coverage
+logs/*
+.env.*
+!.env.example
+*.bak
+*.backup
+totp_qr.png
+attack_simulations/results/
+evaluation/results/

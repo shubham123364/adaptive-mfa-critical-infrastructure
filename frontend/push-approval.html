@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Push Approval Simulator | Adaptive MFA</title>
+<style>
+:root{--bg:#081321;--p:#112238;--line:#29415d;--t:#e8f1fc;--m:#91a8c2;--c:#54b8ff;--g:#4bd5a2;--a:#f0bd60;--r:#ff7884}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.5 system-ui,Segoe UI,Arial}
+.wrap{max-width:460px;margin:auto;padding:20px}
+.card{background:var(--p);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+h1{font-size:19px;margin:0 0 4px}h2{font-size:14px;margin:0 0 10px}
+.muted{color:var(--m);font-size:12px}
+.banner{border:1px solid #80602b;background:#2c2416;color:#f2d49b;border-radius:10px;padding:10px;font-size:12px;margin:10px 0}
+label{display:block;font-size:11px;color:#a8bbd1;margin:8px 0 4px}
+input{width:100%;background:#081727;border:1px solid #35516f;border-radius:9px;padding:11px;color:var(--t);font-size:15px}
+input.code{font-size:24px;letter-spacing:.3em;text-align:center}
+button{border:1px solid #3977a9;background:#1d6194;color:#fff;padding:10px 14px;border-radius:9px;font-weight:700;cursor:pointer;margin:8px 6px 0 0}
+button.good{background:#155a4b;border-color:#267e69}button.bad{background:#672d3a;border-color:#984b58}button.sec{background:#1a2e46;border-color:#405a76}
+.req{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;background:#0a1929}
+.req b{font-size:15px}.kv{display:grid;grid-template-columns:110px 1fr;gap:2px 8px;font-size:12px;color:var(--m);margin:6px 0}
+.kv span:nth-child(2n){color:var(--t)}
+#msg{min-height:20px;font-size:13px;margin-top:8px}.ok{color:var(--g)}.err{color:var(--r)}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>Push approval simulator</h1>
+    <div class="muted">Registered-device view for the Adaptive MFA lab</div>
+    <div class="banner">LABORATORY SIMULATOR. This page stands in for a mobile authenticator app. It is not a production push provider and receives no real notifications; it polls the local backend.</div>
+  </div>
+
+  <div class="card" id="registerCard">
+    <h2>1. Register this browser as a push device</h2>
+    <div class="muted">If the account already has a factor, sign in with that factor in the portal first (same browser), then register here.</div>
+    <label for="u">Username</label><input id="u" autocomplete="username">
+    <label for="p">Password</label><input id="p" type="password" autocomplete="current-password">
+    <button onclick="enroll()">Register device</button>
+    <button class="sec" onclick="useExisting()">I already have a device token</button>
+    <div id="tokenBox" class="hidden">
+      <label for="tok">Device token (kept only in this browser)</label>
+      <input id="tok" type="password" autocomplete="off">
+      <button class="sec" onclick="saveToken()">Save token</button>
+    </div>
+  </div>
+
+  <div class="card hidden" id="deviceCard">
+    <h2>2. Pending sign-in requests</h2>
+    <div class="muted" id="deviceInfo"></div>
+    <div id="list"><div class="muted">Checking…</div></div>
+    <button class="sec" onclick="forget()">Forget this device</button>
+  </div>
+  <div id="msg"></div>
+</div>
+<script>
+const KEY = "adaptive_mfa_push_device_token";
+const $ = id => document.getElementById(id);
+let timer = null;
+
+function say(text, ok) { $("msg").textContent = text; $("msg").className = ok ? "ok" : "err"; }
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { credentials: "include", ...opts,
+    headers: { "Content-Type": "application/json", ...(opts.headers || {}) } });
+  let d; try { d = await r.json(); } catch { d = {}; }
+  if (!r.ok) throw Error(typeof d.detail === "string" ? d.detail : `HTTP ${r.status}`);
+  return d;
+}
+
+function token() { return localStorage.getItem(KEY); }
+function auth() { return { Authorization: "Bearer " + token() }; }
+
+async function enroll() {
+  try {
+    const d = await api("/mfa/push/enroll", { method: "POST",
+      body: JSON.stringify({ username: $("u").value.trim(), password: $("p").value, device_name: "Lab browser device" }) });
+    localStorage.setItem(KEY, d.device_token);
+    $("p").value = "";
+    say("Device registered. Pending requests for this account will appear below.", true);
+    start();
+  } catch (e) { say("Registration failed: " + e.message); }
+}
+
+function useExisting() { $("tokenBox").classList.remove("hidden"); }
+function saveToken() { localStorage.setItem(KEY, $("tok").value.trim()); $("tok").value = ""; start(); }
+function forget() { localStorage.removeItem(KEY); clearInterval(timer); location.reload(); }
+
+function row(label, value) {
+  const a = document.createElement("span"); a.textContent = label;
+  const b = document.createElement("span"); b.textContent = value ?? "unknown";
+  return [a, b];
+}
+
+async function refresh() {
+  try {
+    const d = await api("/mfa/push/device/pending", { headers: auth() });
+    $("deviceInfo").textContent = `Device: ${d.device_name || "lab device"} · account ${d.username}`;
+    const list = $("list"); list.replaceChildren();
+    if (!d.challenges.length) {
+      const m = document.createElement("div"); m.className = "muted"; m.textContent = "No pending requests.";
+      list.append(m); return;
+    }
+    d.challenges.forEach(x => {
+      const box = document.createElement("div"); box.className = "req";
+      const title = document.createElement("b"); title.textContent = `Sign-in request for ${x.username}`;
+      const kv = document.createElement("div"); kv.className = "kv";
+      kv.append(...row("From IP", x.source_ip), ...row("Risk", x.risk_level ? `${x.risk_level} (${x.risk_score})` : null),
+                ...row("Requested", new Date(x.created_at).toLocaleTimeString()),
+                ...row("Expires", new Date(x.expires_at).toLocaleTimeString()));
+      const lab = document.createElement("label"); lab.textContent = "Number shown on the sign-in screen";
+      const inp = document.createElement("input"); inp.className = "code"; inp.maxLength = 6; inp.inputMode = "numeric";
+      const yes = document.createElement("button"); yes.className = "good"; yes.textContent = "Approve";
+      yes.onclick = () => respond(x.challenge_id, "approve", inp.value.trim());
+      const no = document.createElement("button"); no.className = "bad"; no.textContent = "Deny";
+      no.onclick = () => respond(x.challenge_id, "deny", null);
+      box.append(title, kv, lab, inp, yes, no); list.append(box);
+    });
+  } catch (e) {
+    say(e.message);
+    if (e.message.includes("Unknown or revoked")) { localStorage.removeItem(KEY); clearInterval(timer); }
+  }
+}
+
+async function respond(id, decision, number) {
+  if (decision === "approve" && !/^[0-9]{6}$/.test(number || "")) { say("Type the 6-digit number shown on the sign-in screen."); return; }
+  try {
+    const d = await api("/mfa/push/device/respond", { method: "POST", headers: auth(),
+      body: JSON.stringify({ challenge_id: id, decision, number_code: number }) });
+    say(`Request ${d.status}.`, d.status === "approved");
+  } catch (e) { say(e.message); }
+  refresh();
+}
+
+function start() {
+  if (!token()) return;
+  $("registerCard").classList.add("hidden"); $("deviceCard").classList.remove("hidden");
+  refresh(); clearInterval(timer); timer = setInterval(refresh, 3000);
+}
+start();
+</script>
+</body>
+</html>

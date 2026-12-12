@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Register employee account · Adaptive MFA</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="top">
+  <b>CRITICAL INFRASTRUCTURE ACCESS</b>
+  <nav><a href="/infrastructure-portal">Sign in</a><a class="on" href="/register">Register</a></nav>
+</header>
+<main>
+  <div class="grid">
+    <section class="panel s6">
+      <h1>Register an employee account</h1>
+      <p class="sub">Lab accounts only. New accounts get the <b>employee</b> role. After registering, sign in from the portal and enroll a factor (passkey, TOTP or push).</p>
+      <form id="regForm" novalidate>
+        <label for="username">USERNAME</label>
+        <input id="username" autocomplete="username" required minlength="4" maxlength="100" pattern="[A-Za-z0-9_.\-]+">
+        <label for="email">EMAIL</label>
+        <input id="email" type="email" autocomplete="email" required>
+        <label for="password">PASSWORD</label>
+        <input id="password" type="password" autocomplete="new-password" required minlength="12" maxlength="128">
+        <label for="confirm">CONFIRM PASSWORD</label>
+        <input id="confirm" type="password" autocomplete="new-password" required>
+        <p class="sub">At least 12 characters and 5 different characters, not a common password, and not containing your username or email name. The server enforces the same policy.</p>
+        <button id="regBtn" type="submit">Create account</button>
+      </form>
+      <div id="regMsg" class="notice hidden" role="status" aria-live="polite"></div>
+    </section>
+    <section class="panel s6">
+      <h2>What happens next</h2>
+      <ol class="sub">
+        <li>Sign in at the <a href="/infrastructure-portal">portal</a>. Every sign-in is scored by the adaptive risk engine.</li>
+        <li>Enroll a passkey, an authenticator app (TOTP) or the push simulator. A new device or network needs a second factor.</li>
+        <li>Review your sessions, devices, factors and sign-in history on the <a href="/dashboard">security dashboard</a>.</li>
+      </ol>
+      <div class="notice warn">Academic demonstration. Do not reuse a real password here.</div>
+    </section>
+  </div>
+</main>
+<footer>ADAPTIVE MFA FOR CRITICAL INFRASTRUCTURE · ACADEMIC DEMO · NO REAL OT CONTROL</footer>
+<script src="/static/common.js"></script>
+<script src="/static/register.js"></script>
+</body>
+</html>

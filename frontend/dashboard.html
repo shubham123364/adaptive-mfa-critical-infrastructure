@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security dashboard · Adaptive MFA</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="top">
+  <b>CRITICAL INFRASTRUCTURE ACCESS</b>
+  <nav>
+    <a href="/infrastructure-portal">Portal &amp; MFA</a>
+    <a class="on" href="/dashboard">My security</a>
+    <a id="monLink" class="hidden" href="/security-monitoring">Security monitoring</a>
+    <a href="/push-approval">Push device</a>
+    <a href="#" id="logoutLink">Sign out</a>
+  </nav>
+</header>
+<main>
+  <div id="signedOut" class="notice warn hidden">You are not signed in, or your session ended. <a href="/infrastructure-portal">Sign in at the portal</a>.</div>
+  <div id="content" class="hidden">
+    <h1 id="who">—</h1>
+    <p class="sub" id="sessionLine">—</p>
+    <div class="tiles">
+      <div class="panel tile"><div class="v" id="tSessions">—</div><div class="l">Active sessions</div></div>
+      <div class="panel tile"><div class="v" id="tFactors">—</div><div class="l">Enabled MFA factors</div></div>
+      <div class="panel tile"><div class="v" id="tDevices">—</div><div class="l">Trusted devices</div></div>
+      <div class="panel tile"><div class="v" id="tLastRisk">—</div><div class="l">Latest risk score</div></div>
+    </div>
+    <div class="grid">
+      <section class="panel s7">
+        <div class="head"><h2>Recent risk evaluations</h2><span class="pill">FROM /dashboard/me</span></div>
+        <p class="sub">Each sign-in is scored on five factors. Bars show the points each factor added, out of its maximum weight.</p>
+        <div id="evals"></div>
+      </section>
+      <section class="panel s5">
+        <div class="head"><h2>Security events</h2><span class="pill">WARNING + CRITICAL</span></div>
+        <div class="scroll"><table><thead><tr><th>Time</th><th>Event</th><th>Severity</th></tr></thead><tbody id="events"></tbody></table></div>
+      </section>
+      <section class="panel s12">
+        <div class="head"><h2>Sign-in history</h2><span class="pill">LAST 20 ATTEMPTS</span></div>
+        <div class="scroll"><table>
+          <thead><tr><th>Time</th><th>Outcome</th><th class="num">Risk</th><th>Band</th><th>Method</th><th>Source IP</th><th>Country</th><th>Device</th><th>Trace</th></tr></thead>
+          <tbody id="history"></tbody></table></div>
+      </section>
+      <section class="panel s12 hidden" id="tracePanel">
+        <div class="head"><h2>Login trace <span class="mono" id="traceId"></span></h2><button class="secondary small" id="traceClose">Close</button></div>
+        <div id="traceBody"></div>
+      </section>
+      <section class="panel s12">
+        <div class="head"><h2>Sessions</h2><button class="secondary small" id="revokeOthers">Sign out all other sessions</button></div>
+        <div class="scroll"><table>
+          <thead><tr><th>Started</th><th>Method</th><th>Source IP</th><th>Last seen</th><th>Expires</th><th>Status</th><th></th></tr></thead>
+          <tbody id="sessions"></tbody></table></div>
+        <div id="sessMsg" class="notice hidden"></div>
+      </section>
+      <section class="panel s6">
+        <div class="head"><h2>MFA factors</h2><a class="pill" href="/infrastructure-portal">ENROLL IN PORTAL</a></div>
+        <div class="scroll"><table><thead><tr><th>Type</th><th>Name</th><th>Added</th><th>Last used</th><th></th></tr></thead><tbody id="factors"></tbody></table></div>
+        <div id="revokeBox" class="hidden">
+          <label for="revokePw">CONFIRM WITH YOUR PASSWORD TO REMOVE <span id="revokeWhat"></span></label>
+          <div class="row"><input id="revokePw" type="password" autocomplete="current-password"><button class="danger" id="revokeGo">Remove factor</button><button class="secondary" id="revokeCancel">Cancel</button></div>
+        </div>
+        <div id="factorMsg" class="notice hidden"></div>
+      </section>
+      <section class="panel s6">
+        <div class="head"><h2>Trusted devices</h2><span class="pill">TRUST COMES FROM A COMPLETED FACTOR</span></div>
+        <div class="scroll"><table><thead><tr><th>Device</th><th>Trusted via</th><th>Last seen</th><th>Status</th><th></th></tr></thead><tbody id="devices"></tbody></table></div>
+        <div id="deviceMsg" class="notice hidden"></div>
+      </section>
+    </div>
+  </div>
+</main>
+<footer>ADAPTIVE MFA FOR CRITICAL INFRASTRUCTURE · ACADEMIC DEMO · NO REAL OT CONTROL</footer>
+<script src="/static/common.js"></script>
+<script src="/static/dashboard.js"></script>
+</body>
+</html>

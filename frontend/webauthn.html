@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adaptive Multi-Factor Authentication for Critical Infrastructure - Passkey Registration</title>
+
+    <style>
+        :root {
+            --ink: #0f2238;
+            --ink-soft: #1b3552;
+            --paper: #f4f6f9;
+            --white: #ffffff;
+            --line: #d5dbe3;
+            --text: #1c2733;
+            --muted: #5b6878;
+            --signal: #f0a500;
+            --action: #1f5fbf;
+            --action-dark: #174a96;
+            --ok: #17653a;
+            --ok-bg: #e6f4ec;
+            --err: #a12626;
+            --err-bg: #fbeaea;
+            --info-bg: #e9eff7;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+            background: var(--paper);
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+
+        .shell {
+            display: grid;
+            grid-template-columns: 1.15fr 1fr;
+            width: 100%;
+            max-width: 980px;
+            background: var(--white);
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 18px 50px rgba(15, 34, 56, 0.18);
+        }
+
+        /* Left: project identity */
+        .brand {
+            position: relative;
+            background: linear-gradient(155deg, #0f2238 0%, #17304d 60%, #1f4268 100%);
+            color: #fff;
+            padding: 56px 48px;
+            border-left: 8px solid var(--signal);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 30px;
+            overflow: hidden;
+        }
+
+        /* faint grid texture, purely decorative */
+        .brand::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+            background-size: 36px 36px;
+            pointer-events: none;
+        }
+
+        /* soft glow behind the title */
+        .brand::after {
+            content: "";
+            position: absolute;
+            width: 380px;
+            height: 380px;
+            right: -140px;
+            bottom: -140px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(240, 165, 0, 0.28), transparent 68%);
+            pointer-events: none;
+        }
+
+        .brand > * { position: relative; z-index: 1; }
+
+        .mark {
+            width: 68px;
+            height: 68px;
+        }
+
+        .brand h1 {
+            margin: 0;
+            font-family: Bahnschrift, "Segoe UI Semibold", "Segoe UI", system-ui, sans-serif;
+            font-size: clamp(2.1rem, 4vw, 3.1rem);
+            line-height: 1.1;
+            font-weight: 700;
+            letter-spacing: -0.015em;
+            text-wrap: balance;
+        }
+
+        .rule {
+            width: 72px;
+            height: 5px;
+            border-radius: 3px;
+            background: var(--signal);
+        }
+
+        /* Right: form */
+        .panel {
+            padding: 48px 40px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .panel h2 {
+            margin: 0 0 6px;
+            font-size: 1.7rem;
+            color: var(--ink);
+        }
+
+        .panel .lead {
+            margin: 0 0 26px;
+            color: var(--muted);
+            font-size: 0.95rem;
+            line-height: 1.5;
+        }
+
+        label {
+            display: block;
+            margin-top: 16px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--ink);
+        }
+
+        input, button {
+            width: 100%;
+            padding: 12px 14px;
+            margin-top: 6px;
+            font-size: 1rem;
+            font-family: inherit;
+        }
+
+        input {
+            border: 1.5px solid var(--line);
+            border-radius: 8px;
+            background: #f8fafc;
+            color: var(--text);
+            transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        input:focus-visible,
+        button:focus-visible {
+            outline: 3px solid var(--signal);
+            outline-offset: 2px;
+        }
+
+        input:focus {
+            border-color: var(--action);
+            background: #fff;
+            box-shadow: 0 0 0 4px rgba(31, 95, 191, 0.12);
+        }
+
+        button {
+            margin-top: 24px;
+            background: linear-gradient(180deg, #2a6fd6, var(--action-dark));
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 1.05rem;
+            cursor: pointer;
+            box-shadow: 0 6px 16px rgba(31, 95, 191, 0.3);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        button:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 9px 20px rgba(31, 95, 191, 0.38);
+        }
+
+        button:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+        #result {
+            margin-top: 18px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            font-size: 0.9rem;
+            line-height: 1.45;
+            border-radius: 8px;
+        }
+
+        #result:not(:empty) {
+            padding: 12px 14px;
+            background: var(--info-bg);
+            color: var(--ink);
+            border-left: 4px solid var(--action);
+        }
+
+        #result.success {
+            background: var(--ok-bg);
+            color: var(--ok);
+            border-left-color: var(--ok);
+        }
+
+        #result.error {
+            background: var(--err-bg);
+            color: var(--err);
+            border-left-color: var(--err);
+        }
+
+        @media (max-width: 760px) {
+            .shell { grid-template-columns: 1fr; }
+            .brand { padding: 36px 26px; border-left-width: 6px; gap: 22px; }
+            .mark { width: 52px; height: 52px; }
+            .panel { padding: 32px 26px; }
+        }
+    </style>
+</head>
+
+<body>
+<main class="shell">
+
+    <section class="brand">
+        <svg class="mark" viewBox="0 0 64 64" fill="none" stroke="#f0a500" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M32 5 54 13v17c0 14-9.5 24.5-22 29C19.500 54.500 10 44 10 30V13z"/>
+            <circle cx="32" cy="27" r="5.500"/>
+            <path d="M32 32.500V44M32 38.500h5"/>
+        </svg>
+        <h1>Adaptive Multi-Factor Authentication for Critical Infrastructure</h1>
+        <div class="rule"></div>
+    </section>
+
+    <section class="panel">
+        <h2>Passkey Access</h2>
+        <p class="lead">Register a passkey or authenticate with a previously registered passkey.</p>
+
+        <label for="username">Username</label>
+        <input id="username" placeholder="Enter your username" autocomplete="username">
+
+        <label for="password">Password</label>
+        <input
+            id="password"
+            type="password"
+            placeholder="Enter your password"
+            autocomplete="current-password"
+        >
+
+        <button id="registerBtn" type="button" onclick="registerPasskey()">
+            Register passkey
+        </button>
+
+        <button id="loginBtn" type="button" onclick="loginWithPasskey()">
+            Login with passkey
+        </button>
+
+        
+        <button id="logoutBtn" type="button" onclick="logout()">
+            Logout
+        </button>
+<div id="result" role="status" aria-live="polite"></div>
+    </section>
+
+</main>
+
+<script>
+    const result = document.getElementById("result");
+    const registerButton = document.getElementById("registerBtn");
+    const loginButton = document.getElementById("loginBtn");
+    const logoutButton = document.getElementById("logoutBtn");
+
+    function setStatus(message, type) {
+        result.textContent = message;
+        result.className = type || "";
+    }
+
+    function base64urlToBuffer(value) {
+        const base64 = value
+            .replace(/-/g, "+")
+            .replace(/_/g, "/");
+
+        const padded = base64.padEnd(
+            Math.ceil(base64.length / 4) * 4,
+            "="
+        );
+
+        const binary = atob(padded);
+
+        return Uint8Array.from(
+            binary,
+            character => character.charCodeAt(0)
+        );
+    }
+
+    function bufferToBase64url(buffer) {
+        const bytes = new Uint8Array(buffer);
+        let binary = "";
+
+        bytes.forEach(byte => {
+            binary += String.fromCharCode(byte);
+        });
+
+        return btoa(binary)
+            .replace(/\+/g, "-")
+            .replace(/\//g, "_")
+            .replace(/=+$/g, "");
+    }
+
+    async function registerPasskey() {
+        registerButton.disabled = true;
+        loginButton.disabled = true;
+        setStatus("Starting registration...");
+
+        try {
+            if (!window.PublicKeyCredential ||
+                !navigator.credentials) {
+                throw new Error(
+                    "WebAuthn is not supported by this browser."
+                );
+            }
+
+            const username =
+                document.getElementById("username").value.trim();
+
+            const password =
+                document.getElementById("password").value;
+
+            if (!username || !password) {
+                throw new Error("Enter your username and password.");
+            }
+
+            // Step 1: Request registration options.
+            const optionsResponse = await fetch(
+                "/mfa/webauthn/register/options",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        username,
+                        password
+                    })
+                }
+            );
+
+            const options = await optionsResponse.json();
+
+            if (!optionsResponse.ok) {
+                throw new Error(
+                    options.detail || "Could not generate registration options."
+                );
+            }
+
+            // Step 2: Convert server options into browser format.
+            options.challenge =
+                base64urlToBuffer(options.challenge);
+
+            options.user.id =
+                base64urlToBuffer(options.user.id);
+
+            if (options.excludeCredentials) {
+                options.excludeCredentials =
+                    options.excludeCredentials.map(item => ({
+                        ...item,
+                        id: base64urlToBuffer(item.id)
+                    }));
+            }
+
+            // Step 3: Invoke the authenticator.
+            setStatus("Follow your browser's passkey prompt.");
+
+            const credential =
+                await navigator.credentials.create({
+                    publicKey: options
+                });
+
+            if (!credential) {
+                throw new Error("Passkey registration was cancelled.");
+            }
+
+            // Step 4: Convert the credential into JSON.
+            const credentialJSON = {
+                id: credential.id,
+                rawId: bufferToBase64url(credential.rawId),
+                type: credential.type,
+                response: {
+                    clientDataJSON: bufferToBase64url(
+                        credential.response.clientDataJSON
+                    ),
+                    attestationObject: bufferToBase64url(
+                        credential.response.attestationObject
+                    ),
+                    transports:
+                        credential.response.getTransports
+                            ? credential.response.getTransports()
+                            : []
+                },
+                clientExtensionResults:
+                    credential.getClientExtensionResults(),
+                authenticatorAttachment:
+                    credential.authenticatorAttachment
+            };
+
+            // Step 5: Submit credential for server verification.
+            const verifyResponse = await fetch(
+                "/mfa/webauthn/register/verify",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        username,
+                        password,
+                        credential: credentialJSON
+                    })
+                }
+            );
+
+            const verification = await verifyResponse.json();
+
+            if (!verifyResponse.ok) {
+                throw new Error(
+                    verification.detail || "Passkey verification failed."
+                );
+            }
+
+            setStatus("SUCCESS: " + verification.message, "success");
+
+        } catch (error) {
+            setStatus("ERROR: " + error.message, "error");
+        } finally {
+            registerButton.disabled = false;
+            loginButton.disabled = false;
+        }
+    }
+
+    async function loginWithPasskey() {
+        registerButton.disabled = true;
+        loginButton.disabled = true;
+        setStatus("Starting passkey authentication...");
+
+        try {
+            if (!window.PublicKeyCredential || !navigator.credentials) {
+                throw new Error("WebAuthn is not supported by this browser.");
+            }
+
+            const username = document
+                .getElementById("username")
+                .value.trim();
+
+            if (!username) {
+                throw new Error("Enter your username.");
+            }
+
+            // Step 1: Ask the backend for a fresh authentication challenge.
+            const optionsResponse = await fetch(
+                "/mfa/webauthn/login/options",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ username })
+                }
+            );
+
+            const options = await optionsResponse.json();
+
+            if (!optionsResponse.ok) {
+                throw new Error(
+                    options.detail || "Could not generate authentication options."
+                );
+            }
+
+            // Step 2: Convert base64url values to ArrayBuffers for the browser.
+            options.challenge = base64urlToBuffer(options.challenge);
+
+            if (options.allowCredentials) {
+                options.allowCredentials = options.allowCredentials.map(item => ({
+                    ...item,
+                    id: base64urlToBuffer(item.id)
+                }));
+            }
+
+            // Step 3: Ask the authenticator to produce a signed assertion.
+            setStatus("Use your registered passkey to authenticate...");
+
+            const credential = await navigator.credentials.get({
+                publicKey: options
+            });
+
+            if (!credential) {
+                throw new Error("Passkey authentication was cancelled.");
+            }
+
+            // Step 4: Serialize the assertion for the backend.
+            const credentialJSON = {
+                id: credential.id,
+                rawId: bufferToBase64url(credential.rawId),
+                type: credential.type,
+                response: {
+                    clientDataJSON: bufferToBase64url(
+                        credential.response.clientDataJSON
+                    ),
+                    authenticatorData: bufferToBase64url(
+                        credential.response.authenticatorData
+                    ),
+                    signature: bufferToBase64url(
+                        credential.response.signature
+                    ),
+                    userHandle: credential.response.userHandle
+                        ? bufferToBase64url(credential.response.userHandle)
+                        : null
+                },
+                clientExtensionResults: credential.getClientExtensionResults(),
+                authenticatorAttachment: credential.authenticatorAttachment
+            };
+
+            // Step 5: Submit the assertion for cryptographic verification.
+            setStatus("Verifying your passkey...");
+
+            const verifyResponse = await fetch(
+                "/mfa/webauthn/login/verify",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    credentials: "same-origin",
+                    body: JSON.stringify({
+                        username,
+                        credential: credentialJSON
+                    })
+                }
+            );
+
+            const verification = await verifyResponse.json();
+
+            if (!verifyResponse.ok) {
+                throw new Error(
+                    verification.detail || "Passkey authentication failed."
+                );
+            }
+
+            // The backend sets the session in an HttpOnly cookie.
+            // The browser sends this cookie automatically on same-origin requests.
+            setStatus(
+                "SUCCESS: " + (verification.message || "Passkey authentication successful.") +
+                "\\nAuthenticated as: " + username +
+                "\\nYour session cookie has been set.",
+                "success"
+            );
+
+        } catch (error) {
+            setStatus("ERROR: " + error.message, "error");
+        } finally {
+            registerButton.disabled = false;
+            loginButton.disabled = false;
+        }
+    }
+
+
+
+    async function logout() {
+        logoutButton.disabled = true;
+        setStatus("Signing out...");
+
+        try {
+            const response = await fetch("/mfa/webauthn/logout", {
+                method: "POST",
+                credentials: "same-origin"
+            });
+
+            let data = {};
+            try {
+                data = await response.json();
+            } catch (_) {
+                // The endpoint may return an empty response.
+            }
+
+            if (!response.ok) {
+                throw new Error(data.detail || "Logout failed. Your session may already be inactive.");
+            }
+
+            setStatus(data.message || "You have been logged out successfully.", "success");
+        } catch (error) {
+            setStatus("ERROR: " + error.message, "error");
+        } finally {
+            logoutButton.disabled = false;
+        }
+    }
+
+</script>
+
+</body>
+</html>
+

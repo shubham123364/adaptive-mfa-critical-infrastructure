@@ -1,0 +1,589 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adaptive MFA - Authentication Portal</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 650px;
+            margin: 40px auto;
+            padding: 20px;
+            background: #f3f4f6;
+            color: #222;
+        }
+
+        .container {
+            background: white;
+            padding: 28px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,.08);
+        }
+
+        h2 {
+            margin-top: 0;
+        }
+
+        h3 {
+            margin-top: 28px;
+        }
+
+        input, button {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            border-radius: 6px;
+        }
+
+        input {
+            border: 1px solid #ccc;
+        }
+
+        button {
+            background: #222;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #444;
+        }
+
+        button:disabled {
+            opacity: .5;
+            cursor: not-allowed;
+        }
+
+        pre {
+            background: #eee;
+            padding: 14px;
+            border-radius: 6px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            min-height: 80px;
+        }
+
+        .section {
+            border-top: 1px solid #ddd;
+            margin-top: 25px;
+            padding-top: 10px;
+        }
+
+        .note {
+            color: #666;
+            font-size: 13px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h2>Adaptive MFA</h2>
+    <p>Adaptive Multi-Factor Authentication Portal</p>
+
+    <label>Username</label>
+    <input id="username" value="employee01">
+
+    <label>Password</label>
+    <input id="password" type="password"
+           autocomplete="current-password">
+
+    <div class="section">
+        <h3>1. Password Authentication</h3>
+
+        <button onclick="startLogin()">
+            Login with Password
+        </button>
+    </div>
+
+    <div class="section">
+        <h3>2. Passkey Registration</h3>
+
+        <p class="note">
+            Register a new passkey using your browser's
+            virtual authenticator.
+        </p>
+
+        <button onclick="registerPasskey()">
+            Register New Passkey
+        </button>
+    </div>
+
+    <div class="section">
+        <h3>3. Passkey Authentication</h3>
+
+        <button onclick="startPasskey()">
+            Authenticate with Passkey
+        </button>
+    </div>
+
+    <div class="section">
+        <h3>4. Session Management</h3>
+
+        <button onclick="checkSession()">
+            Verify Session
+        </button>
+
+        <button onclick="logout()">
+            Logout
+        </button>
+    </div>
+
+    <div class="section">
+        <h3>Activity Output</h3>
+        <pre id="output">Ready for authentication.</pre>
+    </div>
+
+</div>
+
+<script>
+
+const API = window.location.origin;
+
+let loginChallengeId = null;
+
+
+// ==========================================
+// OUTPUT
+// ==========================================
+
+function show(message) {
+    document.getElementById("output").textContent =
+        typeof message === "string"
+            ? message
+            : JSON.stringify(message, null, 2);
+}
+
+
+// ==========================================
+// BASE64URL HELPERS
+// ==========================================
+
+function base64urlToBuffer(value) {
+
+    const base64 = value
+        .replace(/-/g, "+")
+        .replace(/_/g, "/");
+
+    const binary = atob(
+        base64 + "=".repeat((4 - base64.length % 4) % 4)
+    );
+
+    return Uint8Array.from(
+        binary,
+        char => char.charCodeAt(0)
+    );
+}
+
+
+function bufferToBase64url(buffer) {
+
+    const bytes = new Uint8Array(buffer);
+
+    let binary = "";
+
+    bytes.forEach(byte => {
+        binary += String.fromCharCode(byte);
+    });
+
+    return btoa(binary)
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=/g, "");
+}
+
+
+// ==========================================
+// COMMON HELPERS
+// ==========================================
+
+function getUsername() {
+    return document.getElementById("username").value.trim();
+}
+
+
+function getPassword() {
+    return document.getElementById("password").value;
+}
+
+
+async function postJSON(path, body) {
+
+    const response = await fetch(API + path, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        credentials: "include",
+        body: JSON.stringify(body)
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(
+            data.detail || JSON.stringify(data)
+        );
+    }
+
+    return data;
+}
+
+
+// ==========================================
+// STEP 1: PASSWORD LOGIN
+// ==========================================
+
+async function startLogin() {
+
+    try {
+
+        const data = await postJSON(
+            "/auth/login",
+            {
+                username: getUsername(),
+                password: getPassword()
+            }
+        );
+
+        loginChallengeId =
+            data.challenge?.challenge_id;
+
+        if (!loginChallengeId) {
+            throw new Error(
+                "Login challenge was not returned."
+            );
+        }
+
+        show({
+            message: "Password authentication successful.",
+            next_step: data.next_step,
+            allowed_methods:
+                data.challenge.allowed_methods,
+            risk_score: data.risk_score,
+            risk_level: data.risk_level
+        });
+
+    } catch (error) {
+
+        show("Password login error: " + error.message);
+    }
+}
+
+
+// ==========================================
+// STEP 2: REGISTER PASSKEY
+// ==========================================
+
+async function registerPasskey() {
+
+    try {
+
+        if (!window.PublicKeyCredential) {
+            throw new Error(
+                "This browser does not support WebAuthn."
+            );
+        }
+
+        const username = getUsername();
+        const password = getPassword();
+
+        if (!username || !password) {
+            throw new Error(
+                "Enter your username and password first."
+            );
+        }
+
+        show("Requesting passkey registration options...");
+
+        // Request registration options.
+        const optionsData = await postJSON(
+            "/mfa/webauthn/register/options",
+            {
+                username,
+                password
+            }
+        );
+
+        // Convert challenge and user ID to binary.
+        const publicKey = {
+            ...optionsData,
+
+            challenge: base64urlToBuffer(
+                optionsData.challenge
+            ),
+
+            user: {
+                ...optionsData.user,
+                id: base64urlToBuffer(
+                    optionsData.user.id
+                )
+            },
+
+            excludeCredentials:
+                (optionsData.excludeCredentials || []).map(item => ({
+                    ...item,
+                    id: base64urlToBuffer(item.id)
+                }))
+        };
+
+        show("Waiting for browser passkey registration...");
+
+        // Ask browser/authenticator to create credential.
+        const credential =
+            await navigator.credentials.create({
+                publicKey
+            });
+
+        if (!credential) {
+            throw new Error(
+                "Browser did not return a registration credential."
+            );
+        }
+
+        // Serialize registration credential.
+        const credentialData = {
+            id: credential.id,
+
+            rawId: bufferToBase64url(
+                credential.rawId
+            ),
+
+            type: credential.type,
+
+            response: {
+                attestationObject: bufferToBase64url(
+                    credential.response.attestationObject
+                ),
+
+                clientDataJSON: bufferToBase64url(
+                    credential.response.clientDataJSON
+                ),
+
+                transports:
+                    typeof credential.response.getTransports === "function"
+                        ? credential.response.getTransports()
+                        : []
+            },
+
+            clientExtensionResults:
+                credential.getClientExtensionResults()
+        };
+
+        show("Verifying passkey registration with backend...");
+
+        // Submit registration credential.
+        const result = await postJSON(
+            "/mfa/webauthn/register/verify",
+            {
+                username,
+                password,
+                credential: credentialData
+            }
+        );
+
+        show({
+            message: "Passkey registered successfully!",
+            result
+        });
+
+    } catch (error) {
+
+        show("Passkey registration error: " + error.message);
+    }
+}
+
+
+// ==========================================
+// STEP 3: PASSKEY AUTHENTICATION
+// ==========================================
+
+async function startPasskey() {
+
+    try {
+
+        if (!loginChallengeId) {
+            throw new Error(
+                "Complete password login first."
+            );
+        }
+
+        const username = getUsername();
+
+        show("Requesting WebAuthn authentication options...");
+
+        const optionsData = await postJSON(
+            "/mfa/webauthn/login/options",
+            {
+                username,
+                challenge_id: loginChallengeId
+            }
+        );
+
+        const publicKey = {
+            ...optionsData,
+
+            challenge: base64urlToBuffer(
+                optionsData.challenge
+            ),
+
+            allowCredentials:
+                (optionsData.allowCredentials || []).map(item => ({
+                    ...item,
+                    id: base64urlToBuffer(item.id)
+                }))
+        };
+
+        show("Waiting for passkey authentication...");
+
+        // Browser generates the signed assertion.
+        const credential =
+            await navigator.credentials.get({
+                publicKey
+            });
+
+        if (!credential) {
+            throw new Error(
+                "No authentication credential returned."
+            );
+        }
+
+        const credentialData = {
+            id: credential.id,
+
+            rawId: bufferToBase64url(
+                credential.rawId
+            ),
+
+            type: credential.type,
+
+            response: {
+                authenticatorData: bufferToBase64url(
+                    credential.response.authenticatorData
+                ),
+
+                clientDataJSON: bufferToBase64url(
+                    credential.response.clientDataJSON
+                ),
+
+                signature: bufferToBase64url(
+                    credential.response.signature
+                ),
+
+                userHandle: credential.response.userHandle
+                    ? bufferToBase64url(
+                        credential.response.userHandle
+                    )
+                    : null
+            },
+
+            clientExtensionResults:
+                credential.getClientExtensionResults()
+        };
+
+        show("Verifying passkey with backend...");
+
+        const result = await postJSON(
+            "/mfa/webauthn/login/verify",
+            {
+                username,
+                challenge_id: loginChallengeId,
+                credential: credentialData
+            }
+        );
+
+        loginChallengeId = null;
+
+        show({
+            message: "Passkey authentication successful!",
+            result
+        });
+
+    } catch (error) {
+
+        show("Passkey authentication error: " + error.message);
+    }
+}
+
+
+// ==========================================
+// STEP 4: SESSION VALIDATION
+// ==========================================
+
+async function checkSession() {
+
+    try {
+
+        const response = await fetch(
+            API + "/mfa/webauthn/session",
+            {
+                method: "GET",
+                credentials: "include"
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.detail || "Session validation failed."
+            );
+        }
+
+        show(data);
+
+    } catch (error) {
+
+        show("Session error: " + error.message);
+    }
+}
+
+
+// ==========================================
+// STEP 5: LOGOUT
+// ==========================================
+
+async function logout() {
+
+    try {
+
+        const response = await fetch(
+            API + "/mfa/webauthn/logout",
+            {
+                method: "POST",
+                credentials: "include"
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.detail || "Logout failed."
+            );
+        }
+
+        loginChallengeId = null;
+
+        show(data);
+
+    } catch (error) {
+
+        show("Logout error: " + error.message);
+    }
+}
+
+</script>
+
+</body>
+</html>

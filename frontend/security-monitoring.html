@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security monitoring · Adaptive MFA</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="top">
+  <b>CRITICAL INFRASTRUCTURE ACCESS · SECURITY MONITORING</b>
+  <nav>
+    <a href="/infrastructure-portal">Portal &amp; MFA</a>
+    <a href="/dashboard">My security</a>
+    <a class="on" href="/security-monitoring">Security monitoring</a>
+    <a href="#" id="logoutLink">Sign out</a>
+  </nav>
+</header>
+<main>
+  <div id="denied" class="notice warn hidden"></div>
+  <div id="content" class="hidden">
+    <h1>Authentication security overview</h1><p class="sub" id="generated">—</p>
+    <div class="row">
+      <div><label for="window">TIME WINDOW</label>
+        <select id="window"><option value="1">Last hour</option><option value="24" selected>Last 24 hours</option><option value="168">Last 7 days</option><option value="720">Last 30 days</option></select></div>
+      <div><label for="auto">AUTO REFRESH</label>
+        <select id="auto"><option value="0">Off</option><option value="15">Every 15 s</option><option value="60">Every 60 s</option></select></div>
+      <button id="refresh" class="secondary">Refresh now</button>
+    </div>
+    <div class="tiles">
+      <div class="panel tile"><div class="v" id="kAttempts">—</div><div class="l">Login attempts</div></div>
+      <div class="panel tile"><div class="v" id="kAuth">—</div><div class="l">Authenticated</div></div>
+      <div class="panel tile"><div class="v" id="kBlocked">—</div><div class="l">Blocked (risk deny + throttled)</div></div>
+      <div class="panel tile"><div class="v" id="kStepUp">—</div><div class="l">Step-ups completed / started</div></div>
+      <div class="panel tile"><div class="v" id="kActive">—</div><div class="l">Active sessions now</div></div>
+      <div class="panel tile"><div class="v" id="kLatency">—</div><div class="l">Risk evaluation p95 (ms)</div></div>
+    </div>
+    <div class="grid">
+      <section class="panel s8">
+        <div class="head"><h2>Login outcomes over time</h2><button class="secondary small" id="tableToggle">Show table</button></div>
+        <div class="legend">
+          <span><i class="sw1"></i>Authenticated</span><span><i class="sw2"></i>Step-up required</span>
+          <span><i class="sw3"></i>Failed (password or factor)</span><span><i class="sw4"></i>Blocked (risk deny or throttled)</span>
+        </div>
+        <div class="chart" id="timeline"></div>
+        <div class="scroll hidden" id="timelineTable"></div>
+      </section>
+      <section class="panel s4">
+        <div class="head"><h2>Risk bands</h2><span class="pill" id="evalCount">—</span></div>
+        <div id="bands"></div>
+        <h2 class="sub mt">Policy decisions</h2>
+        <div id="actions"></div>
+        <p class="sub" id="meanScore"></p>
+      </section>
+      <section class="panel s6">
+        <div class="head"><h2>Mean factor contribution</h2><span class="pill">POINTS / MAX WEIGHT</span></div>
+        <div id="factorMeans"></div>
+        <h2 class="sub mt">Mandatory policy rules applied</h2>
+        <div id="rules"></div>
+      </section>
+      <section class="panel s6">
+        <div class="head"><h2>Security events</h2><span class="pill">AUDIT LOG COUNTS</span></div>
+        <div id="eventCounts"></div>
+      </section>
+      <section class="panel s6">
+        <div class="head"><h2>Login outcomes (detail)</h2></div>
+        <div id="outcomes"></div>
+      </section>
+      <section class="panel s6">
+        <div class="head"><h2>Sessions</h2></div>
+        <div class="row top"><div><h2 class="sub">Created by method</h2><div id="methods"></div></div><div><h2 class="sub">Ended by reason</h2><div id="revoked"></div></div></div>
+      </section>
+      <section class="panel s12">
+        <div class="head"><h2>Recent critical events</h2></div>
+        <div class="scroll"><table><thead><tr><th>Time</th><th>Event</th><th>User</th><th>Source IP</th><th>Description</th><th>Trace</th></tr></thead><tbody id="critical"></tbody></table></div>
+      </section>
+      <section class="panel s12">
+        <div class="head"><h2>Attack simulation results (latest run)</h2><span class="pill" id="simRun">—</span></div>
+        <p class="sub" id="simNote">Read from the newest attack_simulations/results run. Run <code>python -m attack_simulations.run_all</code> to refresh.</p>
+        <div class="scroll"><table><thead><tr><th>Scenario</th><th>Cases</th><th>Attacker got in</th><th>Alert raised</th></tr></thead><tbody id="simScenarios"></tbody></table></div>
+        <div class="scroll mt"><table><thead><tr><th>Scenario</th><th>Case</th><th>Outcome</th><th>Alert events</th><th>Time to alert</th></tr></thead><tbody id="simCases"></tbody></table></div>
+      </section>
+      <section class="panel s12">
+        <div class="head"><h2>Audit log</h2><span class="pill" id="auditScope">—</span></div>
+        <div class="row">
+          <div><label for="fSeverity">SEVERITY</label><select id="fSeverity"><option value="">Any</option><option>INFO</option><option>WARNING</option><option>CRITICAL</option></select></div>
+          <div><label for="fType">EVENT TYPE</label><input id="fType" placeholder="e.g. LOGIN_BLOCKED_BY_RISK"></div>
+          <div><label for="fUser">USERNAME</label><input id="fUser"></div>
+          <div><label for="fCorr">CORRELATION ID</label><input id="fCorr"></div>
+          <button id="fApply">Filter</button>
+        </div>
+        <div class="scroll"><table><thead><tr><th>Time</th><th>Event</th><th>Severity</th><th>User</th><th>Source IP</th><th>Description</th><th>Trace</th></tr></thead><tbody id="audit"></tbody></table></div>
+        <button class="secondary mt" id="more">Load older events</button>
+      </section>
+      <section class="panel s12 hidden" id="tracePanel">
+        <div class="head"><h2>Login trace <span class="mono" id="traceId"></span></h2><button class="secondary small" id="traceClose">Close</button></div>
+        <div id="traceBody"></div>
+      </section>
+    </div>
+  </div>
+</main>
+<footer>ALL FIGURES ARE COMPUTED LIVE FROM THE LAB DATABASE · ACADEMIC DEMO</footer>
+<script src="/static/common.js"></script>
+<script src="/static/monitoring.js"></script>
+</body>
+</html>
