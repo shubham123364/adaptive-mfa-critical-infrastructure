@@ -74,7 +74,19 @@ CREATE ROLE mfa_user LOGIN PASSWORD :'pw';
 SQL
   echo "role mfa_user created"
 else
-  echo "role mfa_user exists: left unchanged"
+  echo "role mfa_user already exists."
+  if [ -n "$DB_PASS" ]; then
+    echo "The new .env uses the password you just typed. The existing role may have an older one."
+    read -r -p "Set mfa_user's password to the one you just typed? Other projects using mfa_user would need it too. [y/N] " ans
+    if [ "${ans,,}" = "y" ]; then
+      "${PSQL[@]}" -v pw="$DB_PASS" <<'SQL'
+ALTER ROLE mfa_user PASSWORD :'pw';
+SQL
+      echo "mfa_user password updated"
+    else
+      echo "Left unchanged. Put mfa_user's existing password in .env (DATABASE_URL and TEST_DATABASE_URL)."
+    fi
+  fi
 fi
 for db in adaptive_mfa adaptive_mfa_test; do
   if [ -z "$("${PSQL[@]}" -c "SELECT 1 FROM pg_database WHERE datname='$db'")" ]; then
