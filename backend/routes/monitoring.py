@@ -259,6 +259,7 @@ def security_stats(
         d, chart = classify_attempt(a)
         detailed[d] += 1
         created = a.created_at if a.created_at.tzinfo else a.created_at.replace(tzinfo=timezone.utc)
+        created = created.astimezone(timezone.utc)  # the DB session may use a local zone such as IST
         if bucket_size == timedelta(hours=1):
             key = created.replace(minute=0, second=0, microsecond=0)
         else:
