@@ -64,7 +64,7 @@ if ! "${PSQL[@]}" -c "SELECT 1" >/dev/null 2>&1; then
   command -v pg_lsclusters >/dev/null && pg_lsclusters
   fail "No PostgreSQL server on port $DB_PORT. Start it (sudo systemctl start postgresql) or fix the port in .env"
 fi
-ok "server on port $DB_PORT ($("${PSQL[@]}" -c "SHOW server_version"))"
+ok "server on port $DB_PORT ($("${PSQL[@]}" -c "SHOW server_version" 2>/dev/null))"
 
 # After an OS (glibc) upgrade, PostgreSQL refuses to copy template1 and warns on
 # every connection. Rebuild the indexes and record the new collation version.
