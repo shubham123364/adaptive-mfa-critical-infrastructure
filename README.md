@@ -153,6 +153,9 @@ curl -s http://localhost:8000/health          # {"status":"healthy",...}
 
 ### Troubleshooting
 
+First run `./scripts/doctor.sh`. It starts PostgreSQL and Redis, makes the database role, password and databases match `.env`, applies migrations, clears lab counters and runs the tests. It never drops data. Use `--no-tests` to skip the tests.
+
+
 | Symptom | Check |
 | --- | --- |
 | `connection refused` on 5432 | `sudo systemctl status postgresql`; `pg_lsclusters` |
